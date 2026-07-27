@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: projects
+      POSTGRES_USER: projects
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U projects"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://projects:${DB_PASSWORD:-changeme}@db:5432/projects
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-prod}
+      DEBUG: "0"
+      ALLOWED_HOSTS: projects.greyrockstudios.com,localhost,10.0.0.71
+      CORS_ALLOWED_ORIGINS: https://projects.greyrockstudios.com
+      POSTGRES_DB: projects
+      POSTGRES_USER: projects
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    network_mode: host
+    volumes:
+      - ./backend:/app
+      - static_files:/app/staticfiles
+      - media_files:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    network_mode: host
+    volumes:
+      - ./frontend:/app
+    environment:
+      VITE_API_URL: https://projects.greyrockstudios.com/api
+
+volumes:
+  postgres_data:
+  static_files:
+  media_files:
